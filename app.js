@@ -2,13 +2,6 @@
  * ============================================================================
  * KASKU — MANAJEMEN KEUANGAN MULTI-REKENING (IPHONE EDITION)
  * ============================================================================
- * Fitur Utama:
- * - Multi-Rekening & Filter Saldo Real-Time
- * - Mode Pantau Terbuka + Wajib Login Akun (Username & Password) saat Input
- * - Kategori Transaksi Default & Custom (+ Baru)
- * - Audit Tracking Lengkap & Deteksi Input Mundur (Backdated Flag)
- * - Panel Admin Terproteksi PIN (1234) + Export Excel (.xlsx) 3 Sheet
- * - Sinkronisasi Cloud Google Sheets v2 (6 Sheet) Auto-Polling 5 Detik
  */
 
 const STORAGE_KEYS = {
@@ -25,7 +18,6 @@ const ACCOUNT_THEMES = {
   purple: 'from-purple-600 to-fuchsia-700 text-white'
 };
 
-// State Utama Aplikasi
 let appState = {
   accounts: [
     { id: 'acc_bca', name: 'BCA Utama', initialBalance: 15000000, color: 'blue' },
@@ -87,10 +79,9 @@ let appState = {
   adminPin: '1234'
 };
 
-// State UI Sesi & Navigasi
 let selectedAccountId = 'all';
 let currentTxType = 'out';
-let currentUser = null; // null = Mode Tamu (Pantau Read-Only)
+let currentUser = null;
 let isAdminUnlocked = false;
 let pendingPostLoginAction = null;
 let pinBuffer = '';
@@ -99,11 +90,6 @@ let syncIntervalTimer = null;
 let isSyncingNow = false;
 let diCollapseTimeout = null;
 
-/**
- * ============================================================================
- * INISIALISASI APLIKASI
- * ============================================================================
- */
 document.addEventListener('DOMContentLoaded', () => {
   loadLocalState();
   startClock();
@@ -113,7 +99,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   renderAll();
 
-  // Cek jika URL Google Sheets sudah tersimpan sebelumnya
   const savedUrl = localStorage.getItem(STORAGE_KEYS.GS_URL);
   if (savedUrl) {
     gsWebAppUrl = savedUrl;
@@ -180,11 +165,6 @@ function parseCurrencyValue(str) {
   return Number(String(str || '').replace(/\D/g, '')) || 0;
 }
 
-/**
- * ============================================================================
- * JAM REAL-TIME & DYNAMIC ISLAND RESPONSIF
- * ============================================================================
- */
 function startClock() {
   const update = () => {
     const now = new Date();
@@ -214,7 +194,6 @@ function expandDynamicIsland() {
   const expanded = document.getElementById('di-expanded-content');
   if (!di || !compact || !expanded) return;
 
-  // Perbarui data saldo aktif sebelum dibuka
   const stats = calculateDashboardStats();
   document.getElementById('di-exp-balance').textContent = formatRupiah(stats.activeBalance);
   document.getElementById('di-exp-badge').textContent = gsWebAppUrl ? 'Cloud Live' : 'Mode Lokal';
@@ -268,11 +247,6 @@ function updateIdleDynamicIsland() {
   }
 }
 
-/**
- * ============================================================================
- * AUTENTIKASI PENGGUNA (WAJIB LOGIN AKUN BUATAN ADMIN SAAT INPUT)
- * ============================================================================
- */
 function handleHeaderUserClick() {
   if (!currentUser) {
     openUserLoginModal(null);
@@ -355,11 +329,6 @@ function logoutUser() {
   renderAll();
 }
 
-/**
- * ============================================================================
- * NAVIGASI TAB & PROTEKSI PIN PANEL ADMIN
- * ============================================================================
- */
 function navigateTab(tab) {
   const homeView = document.getElementById('view-home');
   const adminView = document.getElementById('view-admin');
@@ -381,7 +350,6 @@ function navigateTab(tab) {
     return;
   }
 
-  // Tab Beranda / Catat / Riwayat
   adminView.classList.add('hidden');
   homeView.classList.remove('hidden');
 
@@ -478,7 +446,6 @@ async function handleChangePinSubmit(e) {
   }
 
   appState.adminPin = newPin;
-  saveLocalState();
   const audit = createAuditObject('UBAH_PIN_ADMIN', 'PIN keamanan Panel Admin diperbarui');
   appState.auditLogs.unshift(audit);
   saveLocalState();
@@ -490,11 +457,6 @@ async function handleChangePinSubmit(e) {
   }
 }
 
-/**
- * ============================================================================
- * KALKULASI SALDO & RENDER HALAMAN DEPAN
- * ============================================================================
- */
 function getAccountCurrentBalance(accountId) {
   const acc = appState.accounts.find(a => a.id === accountId);
   if (!acc) return 0;
@@ -655,11 +617,6 @@ function renderKPIs() {
   document.getElementById('kpi-expense-count').textContent = `${stats.countOut} transaksi keluar`;
 }
 
-/**
- * ============================================================================
- * FORM TRANSAKSI & KATEGORI CUSTOM
- * ============================================================================
- */
 function setTxType(type) {
   currentTxType = type;
   const btnOut = document.getElementById('btn-type-out');
@@ -784,7 +741,6 @@ async function handleTransactionSubmit(e) {
   appState.auditLogs.unshift(audit);
   saveLocalState();
 
-  // Reset form sebagian
   document.getElementById('tx-amount').value = '';
   document.getElementById('tx-note').value = '';
 
@@ -796,11 +752,6 @@ async function handleTransactionSubmit(e) {
   }
 }
 
-/**
- * ============================================================================
- * RIWAYAT TRANSAKSI (READ-ONLY) & DETEKSI INPUT MUNDUR (BACKDATED)
- * ============================================================================
- */
 function detectBackdateFlag(txDateStr, createdAtIso) {
   if (!txDateStr || !createdAtIso) return null;
   const createdDate = new Date(createdAtIso);
@@ -886,13 +837,7 @@ function renderHomeHistory() {
   }).join('');
 }
 
-/**
- * ============================================================================
- * PANEL ADMIN: REKENING, USER, KATEGORI, AUDIT LOG & EXPORT EXCEL
- * ============================================================================
- */
 function renderAdminPanel() {
-  // Status Cloud
   const badge = document.getElementById('admin-cloud-badge');
   const indicator = document.getElementById('gs-connection-indicator');
   if (gsWebAppUrl) {
@@ -907,7 +852,6 @@ function renderAdminPanel() {
     indicator.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600';
   }
 
-  // Statistik Entitas
   document.getElementById('sync-stat-acc').textContent = appState.accounts.length;
   document.getElementById('sync-stat-tx').textContent = appState.transactions.length;
   document.getElementById('sync-stat-usr').textContent = appState.users.length;
@@ -1338,11 +1282,6 @@ function recordAuditLog(action, detail, overrideUsername = null, overrideRole = 
   }
 }
 
-/**
- * ============================================================================
- * EXPORT LAPORAN EXCEL (.XLSX) 3 SHEET VIA SHEETJS
- * ============================================================================
- */
 function exportToExcel() {
   if (typeof XLSX === 'undefined') {
     alert('Library SheetJS sedang dimuat, silakan coba beberapa detik lagi.');
@@ -1351,7 +1290,6 @@ function exportToExcel() {
 
   const wb = XLSX.utils.book_new();
 
-  // Sheet 1: Riwayat Transaksi + Audit Info
   let totalIn = 0;
   let totalOut = 0;
   const txRows = appState.transactions.map((tx, idx) => {
@@ -1390,7 +1328,6 @@ function exportToExcel() {
   const wsTx = XLSX.utils.json_to_sheet(txRows);
   XLSX.utils.book_append_sheet(wb, wsTx, 'Riwayat_Transaksi');
 
-  // Sheet 2: Ringkasan Rekening
   const accRows = appState.accounts.map((acc, idx) => ({
     No: idx + 1,
     Nama_Rekening: acc.name,
@@ -1400,7 +1337,6 @@ function exportToExcel() {
   const wsAcc = XLSX.utils.json_to_sheet(accRows);
   XLSX.utils.book_append_sheet(wb, wsAcc, 'Ringkasan_Rekening');
 
-  // Sheet 3: Log Aktivitas Audit
   const logRows = appState.auditLogs.map((log, idx) => ({
     No: idx + 1,
     Waktu_ISO: log.timestamp,
@@ -1420,11 +1356,6 @@ function exportToExcel() {
   notifyDynamicIsland('Excel (.xlsx) Diunduh', 'bg-emerald-400');
 }
 
-/**
- * ============================================================================
- * SINKRONISASI CLOUD GOOGLE SHEETS V2 (6 SHEET)
- * ============================================================================
- */
 function connectGoogleSheets() {
   const inputUrl = document.getElementById('gs-url-input').value.trim();
   if (!inputUrl || !inputUrl.startsWith('https://script.google.com/')) {
@@ -1528,11 +1459,6 @@ function updateSyncPillUI(isConnected) {
   }
 }
 
-/**
- * ============================================================================
- * MODAL HELPERS & ESCAPE HTML
- * ============================================================================
- */
 function openModal(id) {
   const el = document.getElementById(id);
   if (el) {
@@ -1548,7 +1474,6 @@ function closeModal(id) {
     el.classList.remove('flex');
   }
 }
-
 
 function escapeHtml(str) {
   return String(str || '')
